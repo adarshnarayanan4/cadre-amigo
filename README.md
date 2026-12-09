@@ -20,8 +20,8 @@ live in separate top-level packages and are coupled in `integrated/rk4`.
 
 ## Run and validation
 
-The model requires a compatible AMIGO installation. The PACE run described
-below used [Mersoltane/amigo](https://github.com/Mersoltane/amigo) revision
+The model requires a compatible AMIGO installation. The local PACE validation
+used [Mersoltane/amigo](https://github.com/Mersoltane/amigo) revision
 `60df638a7dc4440930b21715676ed29ca9a1157d`, METIS 5.2.1, and eight
 CPU cores. From the repository root, the model entry point is:
 
@@ -35,12 +35,21 @@ pinned AMIGO and METIS builds. Those dependencies must be prepared before
 submitting the script from a new checkout. Run outputs are written under
 `.external/pace/JOB_ID/`.
 
-The modular RK4 model converged in PACE job `16876948` in 38 minutes
-19 seconds. It took 288 optimizer iterations and reached an NLP error of
-`2.5061907413e-9`. Its six-case total downloaded data was
-`34241.35435175233` CADRE units. The source definitions, generated build
-files, and saved solution were compared with the merged single-file AMIGO
-implementation; details are in the [RK4 validation notes](integrated/rk4/README.md).
+The AMIGO journal paper reports these results for the three CADRE problems.
+Annual data is in gigabits; times are wall-clock minutes on eight cores of an
+Intel Xeon 6972P processor. The reference columns are from Hwang et al.
+
+| Problem | Fin angle, AMIGO / reference (deg) | Annual data, AMIGO / reference (Gb) | AMIGO iterations | AMIGO time (min) |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 45.0 / 45.0 | 2,177 / 2,122 | 220 | 12.8 |
+| Geometry | 69.0 / 63.8 | 3,135 / 2,991 | 169 | 13.4 |
+| Geometry and attitude | 70.2 / 64.4 | 4,166 / 3,758 | 270 | 21.6 |
+
+The PACE validation used different hardware and produced different iteration
+counts and timings. Its source definitions, generated build files, and saved
+solution were compared with the merged single-file AMIGO implementation;
+details are in the [RK4 validation notes](integrated/rk4/README.md).
+
 To compare the modular source with the merged single-file implementation:
 
 ```sh
