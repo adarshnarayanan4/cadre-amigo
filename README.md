@@ -58,11 +58,3 @@ lookup-table splines, while a Python MBI port prepares the spline basis and
 lookup-table fits. The optimization uses AMIGO's optimizer rather than the
 reference's pyOptSparse/SNOPT setup. These differences matter when comparing
 optimized results.
-
-## Citation
-
-When citing this implementation, use the
-[smdogroup/cadre-amigo repository](https://github.com/smdogroup/cadre-amigo)
-and identify the commit used for the reported results. Cite the
-[original CADRE repository](https://github.com/OpenMDAO/CADRE) and its
-associated paper for the benchmark formulation.
