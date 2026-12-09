@@ -1,69 +1,68 @@
 # CADRE-AMIGO
 
-This project uses AMIGO to optimize the [CADRE CubeSat model](https://github.com/OpenMDAO/CADRE).
-It includes the spacecraft systems, optimization code, checks, and plots.
+CADRE-AMIGO implements the six-case
+[CADRE CubeSat benchmark](https://github.com/OpenMDAO/CADRE) with
+[AMIGO](https://github.com/Mersoltane/amigo). Each case uses 1,500 time nodes
+and fourth-order Runge–Kutta (RK4) integration. The spacecraft disciplines
+live in separate top-level packages and are coupled in `integrated/rk4`.
 
-## Run the 600-node single case
+## Code layout
 
-Start with the [setup and run instructions](integrated/docs/single_case_600.md).
-They include the software versions and the exact command used for the saved run.
+- `orbit/`, `attitude/`, `sun/`, `solar/`, `thermal/`, `battery/`, `power/`, `reaction_wheel/`, and `communication/` contain the discipline components.
+- `parameters/` contains the control splines and shared design variables.
+- `cadre_common/` contains constants and the shared RK4 step.
+- `integrated/rk4/model.py` couples the disciplines across six launch cases.
+- `integrated/rk4/cadre.py` sets up and solves the optimization problem.
+- `integrated/reporting/` contains the saved-result plotter and XDSM generator.
+- `integrated/validation/rk4_refactor.py` checks the modular code against the merged single-file AMIGO implementation.
+- `six_case_rk4/` retains that merged single-file implementation for comparison.
+- `bspline_rk4/` retains the earlier B-spline development example.
 
-This case covers 12 hours with 600 time points and 1,767 design variables.
-It optimizes communication power, solar currents, roll, starting battery charge,
-surface allocation, fin angle, and antenna angle.
+## Run and validation
 
-The run converged in **126 iterations and 39 minutes 27 seconds** of solver time.
-Setup and compilation take extra time. Downloaded data was 4,605.910122 CADRE
-units, with a final solver error of 1.000e-9. Battery limits and separate checks
-of the result all passed.
-
-See the [saved results](integrated/results/README.md) for plots and measurements.
-
-## What is still unfinished?
-
-The six-case model has also converged at 300 time points per case, with 5,132
-design variables. See the [six-case run instructions](integrated/docs/six_case_300.md)
-and the saved result in `integrated/results/joint_300`.
-The target 1,500-node optimization and grid checks are still unfinished.
-Replaying the six-case controls at 600 nodes changes data by −7.79% and fails
-battery SOC checks, so a finer-grid optimization is needed.
-
-A [600-node six-case candidate](integrated/results/joint_300/candidate_600/candidate_overview.png)
-passes the feasibility checks and downloads 24,878.54 data units. The optimizer
-has not converged, so this is a candidate rather than a final optimized result.
-A [1,500-node replay](integrated/results/joint_300/candidate_600/mesh_replay_1500.png)
-exposes battery violations. A [power-profile repair](integrated/results/joint_300/reference_start_1500/reference_start_overview.png)
-passes the 1,500-node reference battery checks with 120 controls per profile.
-It still needs a compiled-model check and the full 300-control optimization.
-
-Our model uses trapezoidal time integration and checks battery bounds at each
-time point. Upstream CADRE uses RK4 and KS aggregation. The
-[source notes](integrated/docs/cadre_source.md) explain these differences.
-
-## Other commands
-
-Run these from the `cadre-amigo` folder after setup:
+The model requires a compatible AMIGO installation. The PACE run described
+below used [Mersoltane/amigo](https://github.com/Mersoltane/amigo) revision
+`60df638a7dc4440930b21715676ed29ca9a1157d`, METIS 5.2.1, and eight
+CPU cores. From the repository root, the model entry point is:
 
 ```sh
-# Plot the saved single-case result.
-pixi run --manifest-path ../amigo/pixi.toml python -m integrated.plot_pcomm_results
-
-# Make the spacecraft-system plots without optimizing.
-pixi run --manifest-path ../amigo/pixi.toml python -m visualizations
-
-# Check the CADRE inputs and lookup tables.
-pixi run --manifest-path ../amigo/pixi.toml python -m integrated.prepare_cadre --check-lookups
+python -m integrated.rk4.cadre --build --problem full
 ```
 
-## Where to find the code
+The PACE submission script is `scripts/pace_modular_rk4_full_job.sh`. It uses
+local dependencies under `.external/`, including a Pixi environment and the
+pinned AMIGO and METIS builds. Those dependencies must be prepared before
+submitting the script from a new checkout. Run outputs are written under
+`.external/pace/JOB_ID/`.
 
-- The spacecraft systems are in `orbit/`, `attitude/`, `sun/`, `solar/`,
-  `thermal/`, `power/`, `battery/`, `reaction_wheel/`, and `communication/`.
-- `parameters/` contains the spline controls.
-- `integrated/` contains the combined model, optimization, solver adapters,
-  result reporting, and numerical checks.
-- `visualizations/` contains the [figure gallery](visualizations/README.md).
+The modular RK4 model converged in PACE job `16876948` in 38 minutes
+19 seconds. It took 288 optimizer iterations and reached an NLP error of
+`2.5061907413e-9`. Its six-case total downloaded data was
+`34241.35435175233` CADRE units. The source definitions, generated build
+files, and saved solution were compared with the merged single-file AMIGO
+implementation; details are in the [RK4 validation notes](integrated/rk4/README.md).
+To compare the modular source with the merged single-file implementation:
 
-The [joint optimization guide](integrated/docs/joint_optimization.md) explains
-solver options, checkpoints, and checks. The [server guide](integrated/docs/server_preparation.md)
-covers running on another machine. Format Python code with `python -m black .`.
+```sh
+python -m integrated.validation.rk4_refactor --original six_case_rk4
+```
+
+## Relationship to the OpenMDAO reference
+
+The AMIGO model follows the CADRE disciplines and RK4 time integration. It
+applies the battery state-of-charge and current limits at every time node;
+the [OpenMDAO reference](https://github.com/OpenMDAO/CADRE/blob/master/CADRE/battery.py)
+aggregates each limit across time with a KS function. The control profiles
+and lookup tables use B-splines as in the reference. AMIGO evaluates the
+lookup-table splines, while a Python MBI port prepares the spline basis and
+lookup-table fits. The optimization uses AMIGO's optimizer rather than the
+reference's pyOptSparse/SNOPT setup. These differences matter when comparing
+optimized results.
+
+## Citation
+
+When citing this implementation, use the
+[smdogroup/cadre-amigo repository](https://github.com/smdogroup/cadre-amigo)
+and identify the commit used for the reported results. Cite the
+[original CADRE repository](https://github.com/OpenMDAO/CADRE) and its
+associated paper for the benchmark formulation.
